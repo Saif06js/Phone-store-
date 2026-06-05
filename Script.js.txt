@@ -1,0 +1,315 @@
+// ===========================
+// PHONE DATA
+// All base buy prices in RMB (approximate market import prices)
+// ===========================
+const PHONES = [
+  // iPhone 11 series
+  { model: "iPhone 11",       storage: "64GB",  buyRmb: 1350 },
+  { model: "iPhone 11",       storage: "128GB", buyRmb: 1480 },
+  { model: "iPhone 11 Pro",   storage: "64GB",  buyRmb: 1700 },
+  { model: "iPhone 11 Pro",   storage: "256GB", buyRmb: 1950 },
+  { model: "iPhone 11 Pro Max",storage: "64GB", buyRmb: 1900 },
+  { model: "iPhone 11 Pro Max",storage: "256GB",buyRmb: 2200 },
+
+  // iPhone 12 series
+  { model: "iPhone 12",       storage: "64GB",  buyRmb: 2100 },
+  { model: "iPhone 12",       storage: "128GB", buyRmb: 2300 },
+  { model: "iPhone 12 Pro",   storage: "128GB", buyRmb: 2700 },
+  { model: "iPhone 12 Pro",   storage: "256GB", buyRmb: 2950 },
+  { model: "iPhone 12 Pro Max",storage: "128GB",buyRmb: 3000 },
+  { model: "iPhone 12 Pro Max",storage: "256GB",buyRmb: 3250 },
+
+  // iPhone 13 series
+  { model: "iPhone 13",       storage: "128GB", buyRmb: 3100 },
+  { model: "iPhone 13",       storage: "256GB", buyRmb: 3400 },
+  { model: "iPhone 13 Pro",   storage: "128GB", buyRmb: 3700 },
+  { model: "iPhone 13 Pro",   storage: "256GB", buyRmb: 4000 },
+  { model: "iPhone 13 Pro Max",storage: "256GB",buyRmb: 4400 },
+  { model: "iPhone 13 Pro Max",storage: "512GB",buyRmb: 4900 },
+
+  // iPhone 14 series
+  { model: "iPhone 14",       storage: "128GB", buyRmb: 3800 },
+  { model: "iPhone 14",       storage: "256GB", buyRmb: 4100 },
+  { model: "iPhone 14 Plus",  storage: "128GB", buyRmb: 4100 },
+  { model: "iPhone 14 Pro",   storage: "128GB", buyRmb: 4600 },
+  { model: "iPhone 14 Pro",   storage: "256GB", buyRmb: 5000 },
+  { model: "iPhone 14 Pro Max",storage: "256GB",buyRmb: 5500 },
+  { model: "iPhone 14 Pro Max",storage: "512GB",buyRmb: 6100 },
+
+  // iPhone 15 series
+  { model: "iPhone 15",       storage: "128GB", buyRmb: 4500 },
+  { model: "iPhone 15",       storage: "256GB", buyRmb: 4900 },
+  { model: "iPhone 15 Plus",  storage: "128GB", buyRmb: 4800 },
+  { model: "iPhone 15 Pro",   storage: "128GB", buyRmb: 5500 },
+  { model: "iPhone 15 Pro",   storage: "256GB", buyRmb: 5900 },
+  { model: "iPhone 15 Pro Max",storage: "256GB",buyRmb: 6500 },
+  { model: "iPhone 15 Pro Max",storage: "512GB",buyRmb: 7200 },
+
+  // iPhone 16 series
+  { model: "iPhone 16",       storage: "128GB", buyRmb: 5200 },
+  { model: "iPhone 16",       storage: "256GB", buyRmb: 5700 },
+  { model: "iPhone 16 Plus",  storage: "128GB", buyRmb: 5600 },
+  { model: "iPhone 16 Pro",   storage: "128GB", buyRmb: 6400 },
+  { model: "iPhone 16 Pro",   storage: "256GB", buyRmb: 6900 },
+  { model: "iPhone 16 Pro Max",storage: "256GB",buyRmb: 7600 },
+  { model: "iPhone 16 Pro Max",storage: "512GB",buyRmb: 8400 },
+
+  // iPhone 17 series
+  { model: "iPhone 17",       storage: "128GB", buyRmb: 6000 },
+  { model: "iPhone 17",       storage: "256GB", buyRmb: 6500 },
+  { model: "iPhone 17 Plus",  storage: "128GB", buyRmb: 6500 },
+  { model: "iPhone 17 Pro",   storage: "128GB", buyRmb: 7500 },
+  { model: "iPhone 17 Pro",   storage: "256GB", buyRmb: 8000 },
+  { model: "iPhone 17 Pro Max",storage: "256GB",buyRmb: 8800 },
+  { model: "iPhone 17 Pro Max",storage: "512GB",buyRmb: 9800 },
+];
+
+// ===========================
+// STATE
+// ===========================
+let rate = 206; // default RMB -> NGN
+// sellPrices[i] = NGN sell price entered by user for phone index i
+const sellPrices = {};
+// buyOverrides[i] = user-overridden RMB buy price for phone index i
+const buyOverrides = {};
+// inventory[i] = qty
+const inventory = {};
+
+// ===========================
+// HELPERS
+// ===========================
+function fmt(n) {
+  // Format number with commas
+  if (isNaN(n) || n === null) return "-";
+  return Math.round(n).toLocaleString("en-NG");
+}
+
+function getBuyNgn(i) {
+  const rmb = buyOverrides[i] !== undefined ? buyOverrides[i] : PHONES[i].buyRmb;
+  return rmb * rate;
+}
+
+function getProfit(i) {
+  const buyNgn = getBuyNgn(i);
+  const sell = sellPrices[i] || 0;
+  if (!sell) return null;
+  return sell - buyNgn;
+}
+
+function getMargin(i) {
+  const sell = sellPrices[i] || 0;
+  if (!sell) return null;
+  return ((getProfit(i) / sell) * 100).toFixed(1);
+}
+
+function getStatus(margin) {
+  if (margin === null) return { cls: "okay", text: "No sell price" };
+  if (margin >= 15) return { cls: "good", text: "Good margin" };
+  if (margin >= 5)  return { cls: "okay", text: "Low margin" };
+  return { cls: "bad", text: "Unprofitable" };
+}
+
+// ===========================
+// RENDER TABLE
+// ===========================
+function renderTable() {
+  const tbody = document.getElementById("phoneTableBody");
+  tbody.innerHTML = "";
+
+  PHONES.forEach((phone, i) => {
+    const buyRmb = buyOverrides[i] !== undefined ? buyOverrides[i] : phone.buyRmb;
+    const buyNgn = buyRmb * rate;
+    const sell = sellPrices[i] || "";
+    const profit = sell ? sell - buyNgn : null;
+    const margin = sell ? ((profit / sell) * 100).toFixed(1) : null;
+    const status = getStatus(margin !== null ? parseFloat(margin) : null);
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="td-model">${phone.model}</td>
+      <td class="td-storage"><span>${phone.storage}</span></td>
+      <td>
+        <input
+          type="number"
+          class="buy-input"
+          data-index="${i}"
+          value="${buyRmb}"
+          min="0"
+          step="50"
+          placeholder="RMB"
+        />
+      </td>
+      <td class="td-computed">&#8358;${fmt(buyNgn)}</td>
+      <td>
+        <input
+          type="number"
+          class="sell-input"
+          data-index="${i}"
+          value="${sell}"
+          min="0"
+          step="5000"
+          placeholder="NGN"
+        />
+      </td>
+      <td class="td-profit ${profit === null ? '' : profit >= 0 ? 'positive' : 'negative'}">
+        ${profit === null ? "-" : "&#8358;" + fmt(profit)}
+      </td>
+      <td class="td-margin">
+        <span class="${margin === null ? '' : parseFloat(margin) >= 15 ? 'positive' : parseFloat(margin) >= 5 ? 'warn' : 'negative'}">
+          ${margin === null ? "-" : margin + "%"}
+        </span>
+      </td>
+      <td class="td-status"><span class="${status.cls}">${status.text}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // Attach input listeners
+  document.querySelectorAll(".buy-input").forEach(inp => {
+    inp.addEventListener("input", e => {
+      const idx = parseInt(e.target.dataset.index);
+      const val = parseFloat(e.target.value);
+      buyOverrides[idx] = isNaN(val) ? PHONES[idx].buyRmb : val;
+      refreshRow(idx);
+      updateSummary();
+    });
+  });
+
+  document.querySelectorAll(".sell-input").forEach(inp => {
+    inp.addEventListener("input", e => {
+      const idx = parseInt(e.target.dataset.index);
+      const val = parseFloat(e.target.value);
+      sellPrices[idx] = isNaN(val) ? 0 : val;
+      refreshRow(idx);
+      updateSummary();
+    });
+  });
+}
+
+// Refresh a single row without full re-render (performance)
+function refreshRow(i) {
+  const rows = document.querySelectorAll("#phoneTableBody tr");
+  const row = rows[i];
+  if (!row) return;
+
+  const buyRmb = buyOverrides[i] !== undefined ? buyOverrides[i] : PHONES[i].buyRmb;
+  const buyNgn = buyRmb * rate;
+  const sell = sellPrices[i] || 0;
+  const profit = sell ? sell - buyNgn : null;
+  const margin = sell ? ((profit / sell) * 100).toFixed(1) : null;
+  const status = getStatus(margin !== null ? parseFloat(margin) : null);
+
+  // Update buy NGN cell (index 3)
+  row.cells[3].textContent = "\u20A6" + fmt(buyNgn);
+
+  // Update profit cell (index 5)
+  row.cells[5].className = "td-profit " + (profit === null ? "" : profit >= 0 ? "positive" : "negative");
+  row.cells[5].innerHTML = profit === null ? "-" : "\u20A6" + fmt(profit);
+
+  // Update margin cell (index 6)
+  const mSpan = row.cells[6].querySelector("span");
+  if (mSpan) {
+    mSpan.className = margin === null ? "" : parseFloat(margin) >= 15 ? "positive" : parseFloat(margin) >= 5 ? "warn" : "negative";
+    mSpan.textContent = margin === null ? "-" : margin + "%";
+  }
+
+  // Update status cell (index 7)
+  const sSpan = row.cells[7].querySelector("span");
+  if (sSpan) {
+    sSpan.className = status.cls;
+    sSpan.textContent = status.text;
+  }
+}
+
+// ===========================
+// RENDER INVENTORY
+// ===========================
+function renderInventory() {
+  const grid = document.getElementById("inventoryGrid");
+  grid.innerHTML = "";
+
+  PHONES.forEach((phone, i) => {
+    const qty = inventory[i] || 0;
+    const card = document.createElement("div");
+    card.className = "inventory-card";
+    card.innerHTML = `
+      <div class="inv-model">${phone.model}</div>
+      <div class="inv-storage">${phone.storage}</div>
+      <div class="inv-qty-row">
+        <label>Stock:</label>
+        <input type="number" min="0" value="${qty}" data-index="${i}" />
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  // Attach listeners
+  document.querySelectorAll(".inventory-card input").forEach(inp => {
+    inp.addEventListener("input", e => {
+      const idx = parseInt(e.target.dataset.index);
+      const val = parseInt(e.target.value);
+      inventory[idx] = isNaN(val) ? 0 : val;
+      updateSummary();
+    });
+  });
+}
+
+// ===========================
+// SUMMARY
+// ===========================
+function updateSummary() {
+  let totalUnits = 0;
+  let totalInv = 0;
+  let totalRev = 0;
+  let totalProfit = 0;
+  let hasSell = false;
+
+  PHONES.forEach((phone, i) => {
+    const qty = inventory[i] || 0;
+    const buyNgn = getBuyNgn(i);
+    const sell = sellPrices[i] || 0;
+
+    totalUnits += qty;
+    totalInv += buyNgn * qty;
+
+    if (sell && qty > 0) {
+      totalRev += sell * qty;
+      totalProfit += (sell - buyNgn) * qty;
+      hasSell = true;
+    }
+  });
+
+  document.getElementById("totalUnits").textContent = totalUnits.toLocaleString();
+  document.getElementById("totalInvestment").textContent = totalUnits > 0 ? "\u20A6" + fmt(totalInv) : "-";
+  document.getElementById("totalRevenue").textContent = hasSell ? "\u20A6" + fmt(totalRev) : "-";
+
+  const profitEl = document.getElementById("totalProfit");
+  profitEl.textContent = hasSell ? "\u20A6" + fmt(totalProfit) : "-";
+  profitEl.style.color = hasSell ? (totalProfit >= 0 ? "var(--profit)" : "var(--loss)") : "";
+}
+
+// ===========================
+// RATE APPLICATION
+// ===========================
+document.getElementById("applyRate").addEventListener("click", () => {
+  const val = parseFloat(document.getElementById("rateInput").value);
+  if (!isNaN(val) && val > 0) {
+    rate = val;
+    // Refresh all computed cells
+    PHONES.forEach((_, i) => refreshRow(i));
+    updateSummary();
+  }
+});
+
+// Also apply on Enter key
+document.getElementById("rateInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("applyRate").click();
+});
+
+// ===========================
+// INIT
+// ===========================
+renderTable();
+renderInventory();
+updateSummary();
+lucide.createIcons();
